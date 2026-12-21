@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CNC Wood Door Customizer & G-Code Studio</title>
+  <!-- Load Tailwind CSS for responsive layout & utility styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #111318;
+      --panel: #1a1d24;
+      --card: #232732;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #323746;
+      --danger: #ef4444;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+    }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    input[type="number"],
+    input[type="text"],
+    input[type="file"],
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #14171f;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+    input[type="range"] {
+      width: 100%;
+      padding: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .status-box {
+      font-size: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+    .status-box.warn {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+    canvas {
+      max-width: 100%;
+      height: auto;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+  <!-- Left Control Sidebar -->
+  <aside class="sidebar w-full lg:w-[370px] shrink-0 p-4 flex flex-col gap-3.5 lg:max-h-screen lg:overflow-y-auto">
+    <!-- Brand Header -->
+    <div class="flex items-center justify-between border-b border-[#323746] pb-3">
+      <div>
+        <h1 class="text-[17px] font-bold text-[#f59e0b] m-0">CNC Wood Door Studio</h1>
+        <p class="text-[11px] text-[#9ca3af] m-0">Custom Carving & G-Code Generator</p>
+      </div>
+      <span class="text-[11px] bg-[#232732] border border-[#323746] px-2.5 py-1 rounded-full text-[#9ca3af] font-medium">v1.0 MVP</span>
+    </div>
+
+    <!-- Step 1: Door Dimensions -->
+    <div class="section flex flex-col gap-2.5">
+      <p class="text-[11px] uppercase tracking-wider text-[#f59e0b] font-bold m-0">1. Door Dimensions (mm / cm)</p>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Unit</label>
+          <select id="unit">
+            <option value="mm">Millimeters (mm)</option>
+            <option value="cm">Centimeters (cm)</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Wood Type</label>
+          <select id="wood">
+            <option value="teak">Teak (టేకు)</option>
+            <option value="rosewood">Rosewood</option>
+            <option value="mdf">MDF / Plywood</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Door Width (<span class="uLabel">mm</span>)</label>
+          <input id="doorW" type="number" value="900" min="100" max="3000" />
+        </div>
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Door Height (<span class="uLabel">mm</span>)</label>
+          <input id="doorH" type="number" value="2100" min="100" max="3000" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Thickness (mm)</label>
+          <input id="thick" type="number" value="35" min="6" max="100" />
+        </div>
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Frame Margin (mm)</label>
+          <input id="margin" type="number" value="80" min="10" max="300" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2: Custom Design Upload -->
+    <div class="section flex flex-col gap-2.5">
+      <p class="text-[11px] uppercase tracking-wider text-[#f59e0b] font-bold m-0">2. Choose Design from Gallery</p>
+      <div>
+        <label class="text-[11px] text-[#9ca3af] block mb-1">Upload Custom Image (Gemini/PNG/JPG)</label>
+        <input id="imgUpload" type="file" accept="image/*" class="cursor-pointer" />
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="sampleFloral" type="button" class="bg-[#2b3040] hover:bg-[#363c50] text-[#f3f4f6] border border-[#323746] text-[12px] font-semibold py-2 px-2 rounded-lg transition cursor-pointer">Load Sample Floral</button>
+        <button id="clearImg" type="button" class="bg-[#2b3040] hover:bg-[#363c50] text-[#f3f4f6] border border-[#323746] text-[12px] font-semibold py-2 px-2 rounded-lg transition cursor-pointer">Clear Image</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Fit Mode</label>
+          <select id="fitMode">
+            <option value="contain">Fit Inside Frame</option>
+            <option value="cover">Fill Entire Frame</option>
+            <option value="stretch">Stretch to Door</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">View Mode</label>
+          <select id="viewMode">
+            <option value="carved">Carved Wood Preview</option>
+            <option value="heightmap">Relief Heightmap</option>
+            <option value="toolpath">Red Toolpath Lines</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="text-[11px] text-[#9ca3af] flex justify-between mb-1">
+          <span>Carving Contrast / Threshold</span>
+          <strong id="contrastVal" class="text-[#f59e0b]">128</strong>
+        </label>
+        <input id="contrast" type="range" min="30" max="220" value="128" />
+      </div>
+    </div>
+
+    <!-- Step 3: CNC Tooling & Safety -->
+    <div class="section flex flex-col gap-2.5">
+      <p class="text-[11px] uppercase tracking-wider text-[#f59e0b] font-bold m-0">3. CNC Bit & G-Code Settings</p>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Carve Depth (mm)</label>
+          <input id="depth" type="number" value="8" min="1" max="50" step="0.5" />
+        </div>
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Stepdown / Pass (mm)</label>
+          <input id="stepdown" type="number" value="2" min="0.5" max="15" step="0.5" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Bit Diameter (mm)</label>
+          <input id="bit" type="number" value="6" min="1" max="25" step="0.5" />
+        </div>
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Feed Rate (mm/min)</label>
+          <input id="feed" type="number" value="1800" min="300" max="8000" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Spindle RPM</label>
+          <input id="rpm" type="number" value="16000" min="3000" max="24000" />
+        </div>
+        <div>
+          <label class="text-[11px] text-[#9ca3af] block mb-1">Post-Processor</label>
+          <select id="post">
+            <option value="grbl">GRBL / Generic (.nc)</option>
+            <option value="dsp">DSP / RichAuto (.nc)</option>
+            <option value="mach3">Mach3 / NcStudio (.tap)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Safety Check Status Box -->
+    <div id="status" class="status-box">Ready: Safety checks passed.</div>
+
+    <!-- Export Button -->
+    <button id="exportBtn" type="button" class="w-full bg-[#f59e0b] hover:bg-[#d97706] text-[#111] font-bold py-3 px-4 rounded-xl transition cursor-pointer shadow-lg">
+      Download G-Code (.nc / .tap)
+    </button>
+
+    <p class="text-[11px] text-[#9ca3af] leading-relaxed m-0">
+      * Safety Tip: కొత్త డిజైన్‌ను పెన్‌డ్రైవ్ ద్వారా మెషీన్‌లో పెట్టాక, మొదట Z-axis ని గాలిలో (+5mm) ఉంచి air-cut లేదా scrap MDF మీద టెస్ట్ చేయండి.
+    </p>
+  </aside>
+
+  <!-- Main Workspace / Preview -->
+  <main class="flex-1 flex flex-col p-4 gap-3.5 min-w-0">
+    <!-- Top Metrics Bar -->
+    <div class="flex flex-wrap justify-between items-center gap-3 bg-[#1a1d24] border border-[#323746] px-4 py-3 rounded-xl">
+      <div class="flex flex-wrap gap-5 sm:gap-7">
+        <div>
+          <span class="text-[#9ca3af] text-[10px] uppercase tracking-wide block">DOOR SIZE (mm)</span>
+          <strong id="mDoor" class="text-[#f59e0b] text-[14px]">900 × 2100 mm</strong>
+        </div>
+        <div>
+          <span class="text-[#9ca3af] text-[10px] uppercase tracking-wide block">CARVE AREA (mm)</span>
+          <strong id="mArea" class="text-[#f59e0b] text-[14px]">740 × 1940 mm</strong>
+        </div>
+        <div>
+          <span class="text-[#9ca3af] text-[10px] uppercase tracking-wide block">PASSES</span>
+          <strong id="mPasses" class="text-[#f59e0b] text-[14px]">4 passes</strong>
+        </div>
+        <div>
+          <span class="text-[#9ca3af] text-[10px] uppercase tracking-wide block">EST. G-CODE LINES</span>
+          <strong id="mLines" class="text-[#f59e0b] text-[14px]">~120 lines</strong>
+        </div>
+      </div>
+      <span class="text-[11px] bg-[#232732] border border-[#323746] px-3 py-1 rounded-full text-[#9ca3af]">Live 1:1 Aspect Preview</span>
+    </div>
+
+    <!-- Canvas Stage -->
+    <div id="canvasContainer" class="flex-1 bg-[#0d0f13] border border-[#323746] rounded-xl flex items-center justify-center p-4 min-h-[460px] relative overflow-hidden">
+      <canvas id="previewCanvas" width="900" height="720"></canvas>
+    </div>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const canvas = $("previewCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let loadedImg = null;
+
+    const WOOD_THEMES = {
+      teak: { base: "#a96d38", dark: "#4e2a0c", grain: "rgba(55,28,8,0.22)" },
+      rosewood: { base: "#5e2c24", dark: "#260d0a", grain: "rgba(25,8,6,0.28)" },
+      mdf: { base: "#c8a982", dark: "#7a5e3b", grain: "rgba(90,65,35,0.12)" }
+    };
+
+    function getParams() {
+      const unit = $("unit").value;
+      const factor = unit === "cm" ? 10 : 1;
+      const doorW = Math.max(100, (parseFloat($("doorW").value) || 900) * factor);
+      const doorH = Math.max(100, (parseFloat($("doorH").value) || 2100) * factor);
+      const thick = Math.max(6, parseFloat($("thick").value) || 35);
+      const margin = Math.max(0, parseFloat($("margin").value) || 80);
+      const depth = Math.max(0.5, parseFloat($("depth").value) || 8);
+      const stepdown = Math.max(0.5, parseFloat($("stepdown").value) || 2);
+      const bit = Math.max(1, parseFloat($("bit").value) || 6);
+      const feed = Math.max(200, parseFloat($("feed").value) || 1800);
+      const rpm = Math.max(3000, parseFloat($("rpm").value) || 16000);
+      const contrast = parseInt($("contrast").value, 10) || 128;
+      return {
+        unit, doorW, doorH, thick, margin, depth, stepdown, bit, feed, rpm, contrast,
+        wood: $("wood").value,
+        fitMode: $("fitMode").value,
+        viewMode: $("viewMode").value,
+        post: $("post").value
+      };
+    }
+
+    function updateUnitLabels() {
+      const u = $("unit").value;
+      document.querySelectorAll(".uLabel").forEach(el => el.textContent = u);
+      if (u === "cm") {
+        $("doorW").value = (parseFloat($("doorW").value) / 10).toFixed(1);
+        $("doorH").value = (parseFloat($("doorH").value) / 10).toFixed(1);
+      } else {
+        $("doorW").value = Math.round(parseFloat($("doorW").value) * 10);
+        $("doorH").value = Math.round(parseFloat($("doorH").value) * 10);
+      }
+      render();
+    }
+
+    function createSampleFloral() {
+      const off = document.createElement("canvas");
+      off.width = 400; off.height = 800;
+      const c = off.getContext("2d");
+      c.fillStyle = "#ffffff"; c.fillRect(0, 0, 400, 800);
+      c.strokeStyle = "#111111"; c.fillStyle = "#111111"; c.lineWidth = 10;
+      c.strokeRect(25, 25, 350, 750);
+      c.lineWidth = 5; c.strokeRect(45, 45, 310, 710);
+      // Center mandala motif
+      c.save(); c.translate(200, 400);
+      for (let i = 0; i < 12; i++) {
+        c.rotate(Math.PI / 6);
+        c.beginPath(); c.ellipse(0, -85, 24, 65, 0, 0, Math.PI * 2); c.stroke();
+      }
+      c.beginPath(); c.arc(0, 0, 32, 0, Math.PI * 2); c.fill();
+      c.restore();
+      // Top & Bottom arches
+      c.beginPath(); c.arc(200, 175, 70, 0, Math.PI, true); c.stroke();
+      c.beginPath(); c.arc(200, 625, 70, 0, Math.PI, false); c.stroke();
+      const img = new Image();
+      img.onload = () => { loadedImg = img; render(); };
+      img.src = off.toDataURL();
+    }
+
+    function resizeCanvas() {
+      const wrap = $("canvasContainer");
+      const maxW = Math.max(320, wrap.clientWidth - 32);
+      const maxH = Math.max(420, Math.min(720, window.innerHeight - 160));
+      canvas.width = maxW;
+      canvas.height = maxH;
+      render();
+    }
+
+    function render() {
+      const p = getParams();
+      $("contrastVal").textContent = p.contrast;
+
+      // Safety checks
+      const issues = [];
+      if (p.depth >= p.thick) issues.push(`Cut depth (${p.depth}mm) door thickness (${p.thick}mm) కంటే ఎక్కువ/సమానంగా ఉంది!`);
+      const innerW = Math.max(0, p.doorW - p.margin * 2);
+      const innerH = Math.max(0, p.doorH - p.margin * 2);
+      if (innerW < 50 || innerH < 50) issues.push("Frame margin చాలా ఎక్కువగా ఉంది.");
+
+      const status = $("status");
+      if (issues.length) {
+        status.className = "status-box warn";
+        status.textContent = "⚠️ " + issues.join(" ");
+      } else {
+        status.className = "status-box";
+        status.textContent = "✅ Ready: Safe machining parameters.";
+      }
+
+      const passes = Math.ceil(Math.min(p.depth, Math.max(1, p.thick - 1)) / p.stepdown);
+      $("mDoor").textContent = `${Math.round(p.doorW)} × ${Math.round(p.doorH)} mm`;
+      $("mArea").textContent = `${Math.round(innerW)} × ${Math.round(innerH)} mm`;
+      $("mPasses").textContent = `${passes} pass${passes > 1 ? "es" : ""}`;
+
+      // Draw Door in Canvas
+      const pad = 48;
+      const scale = Math.min((canvas.width - pad * 2) / p.doorW, (canvas.height - pad * 2) / p.doorH);
+      const dw = p.doorW * scale;
+      const dh = p.doorH * scale;
+      const ox = (canvas.width - dw) / 2;
+      const oy = (canvas.height - dh) / 2;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const theme = WOOD_THEMES[p.wood];
+      ctx.fillStyle = p.viewMode === "heightmap" ? "#e5e5e5" : theme.base;
+      ctx.fillRect(ox, oy, dw, dh);
+
+      // Wood grain lines
+      if (p.viewMode !== "heightmap") {
+        ctx.strokeStyle = theme.grain;
+        ctx.lineWidth = 1;
+        for (let x = ox + 4; x < ox + dw; x += 7) {
+          ctx.beginPath(); ctx.moveTo(x, oy); ctx.lineTo(x + Math.sin(x * 0.05) * 3, oy + dh); ctx.stroke();
+        }
+      }
+
+      // Outer border & Carve frame
+      const m = p.margin * scale;
+      ctx.strokeStyle = p.viewMode === "toolpath" ? "#ef4444" : theme.dark;
+      ctx.lineWidth = p.viewMode === "toolpath" ? 2 : Math.max(2, p.bit * scale * 0.6);
+      ctx.strokeRect(ox + m, oy + m, Math.max(0, dw - m * 2), Math.max(0, dh - m * 2));
+
+      // Draw uploaded image mapped inside frame
+      if (loadedImg && innerW > 0 && innerH > 0) {
+        const fx = ox + m + 4;
+        const fy = oy + m + 4;
+        const fw = Math.max(10, dw - m * 2 - 8);
+        const fh = Math.max(10, dh - m * 2 - 8);
+
+        let dx = fx, dy = fy, rw = fw, rh = fh;
+        if (p.fitMode === "contain") {
+          const r = Math.min(fw / loadedImg.width, fh / loadedImg.height);
+          rw = loadedImg.width * r; rh = loadedImg.height * r;
+          dx = fx + (fw - rw) / 2; dy = fy + (fh - rh) / 2;
+        } else if (p.fitMode === "cover") {
+          const r = Math.max(fw / loadedImg.width, fh / loadedImg.height);
+          rw = loadedImg.width * r; rh = loadedImg.height * r;
+          dx = fx + (fw - rw) / 2; dy = fy + (fh - rh) / 2;
+        }
+
+        const off = document.createElement("canvas");
+        off.width = Math.max(1, Math.round(rw));
+        off.height = Math.max(1, Math.round(rh));
+        const oc = off.getContext("2d");
+        oc.drawImage(loadedImg, 0, 0, off.width, off.height);
+        const imgData = oc.getImageData(0, 0, off.width, off.height);
+        const d = imgData.data;
+
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+          const isCarved = lum < p.contrast;
+          if (p.viewMode === "heightmap") {
+            const v = Math.round((lum / 255) * 255);
+            d[i] = d[i+1] = d[i+2] = v; d[i+3] = 255;
+          } else if (p.viewMode === "toolpath") {
+            if (isCarved) { d[i] = 239; d[i+1] = 68; d[i+2] = 68; d[i+3] = 230; }
+            else { d[i+3] = 0; }
+          } else {
+            // Carved wood relief simulation
+            if (isCarved) { d[i] = 62; d[i+1] = 32; d[i+2] = 10; d[i+3] = 210; }
+            else { d[i+3] = 0; }
+          }
+        }
+        oc.putImageData(imgData, 0, 0);
+
+        ctx.save();
+        ctx.beginPath(); ctx.rect(fx, fy, fw, fh); ctx.clip();
+        ctx.drawImage(off, dx, dy);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = "rgba(255,255,255,0.75)";
+        ctx.font = "600 14px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Upload a design image from Gallery", ox + dw / 2, oy + dh / 2);
+      }
+
+      // Dimension Labels
+      ctx.fillStyle = "#f59e0b";
+      ctx.font = "600 13px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`Width: ${Math.round(p.doorW)} mm`, ox + dw / 2, oy - 14);
+      ctx.save();
+      ctx.translate(ox - 18, oy + dh / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(`Height: ${Math.round(p.doorH)} mm`, 0, 0);
+      ctx.restore();
+    }
+
+    function generateGCode(p) {
+      const safeDepth = Math.min(p.depth, Math.max(1, p.thick - 1));
+      const passes = Math.ceil(safeDepth / p.stepdown);
+      const m = p.margin;
+      const lines = [
+        `(CNC Wood Door Studio - ${p.post.toUpperCase()})`,
+        `(Door: ${p.doorW}x${p.doorH}mm | Bit: ${p.bit}mm | Depth: ${safeDepth}mm)`,
+        "G21",
+        "G90",
+        "G17",
+        "G0 Z5.00",
+        `M3 S${p.rpm}`,
+        `(Outer Relief Frame - ${passes} passes)`
+      ];
+
+      for (let pass = 1; pass <= passes; pass++) {
+        const z = -Math.min(safeDepth, pass * p.stepdown);
+        lines.push(`(Pass ${pass}: Z${z.toFixed(2)})`);
+        lines.push(`G0 X${m.toFixed(2)} Y${m.toFixed(2)}`);
+        lines.push(`G1 Z${z.toFixed(2)} F${Math.max(200, Math.round(p.feed * 0.4))}`);
+        lines.push(`G1 X${(p.doorW - m).toFixed(2)} Y${m.toFixed(2)} F${p.feed}`);
+        lines.push(`G1 X${(p.doorW - m).toFixed(2)} Y${(p.doorH - m).toFixed(2)}`);
+        lines.push(`G1 X${m.toFixed(2)} Y${(p.doorH - m).toFixed(2)}`);
+        lines.push(`G1 X${m.toFixed(2)} Y${m.toFixed(2)}`);
+        lines.push("G0 Z5.00");
+      }
+
+      // If image uploaded, add basic raster scanline engraving G-Code
+      if (loadedImg) {
+        const resX = 80;
+        const innerW = Math.max(10, p.doorW - m * 2);
+        const innerH = Math.max(10, p.doorH - m * 2);
+        const resY = Math.max(20, Math.round(resX * (innerH / innerW)));
+        const off = document.createElement("canvas");
+        off.width = resX; off.height = resY;
+        const oc = off.getContext("2d");
+        oc.fillStyle = "#fff"; oc.fillRect(0, 0, resX, resY);
+        oc.drawImage(loadedImg, 0, 0, resX, resY);
+        const data = oc.getImageData(0, 0, resX, resY).data;
+
+        lines.push("(Image Relief Raster Carving)");
+        for (let y = 0; y < resY; y++) {
+          const yMM = m + (y / resY) * innerH;
+          let engraving = false;
+          for (let x = 0; x < resX; x++) {
+            const idx = (y * resX + x) * 4;
+            const lum = 0.299 * data[idx] + 0.587 * data[idx+1] + 0.114 * data[idx+2];
+            const xMM = m + (x / resX) * innerW;
+            if (lum < p.contrast && !engraving) {
+              lines.push(`G0 X${xMM.toFixed(2)} Y${yMM.toFixed(2)}`);
+              lines.push(`G1 Z-${Math.min(safeDepth, 3).toFixed(2)} F${Math.round(p.feed * 0.5)}`);
+              engraving = true;
+            } else if (lum >= p.contrast && engraving) {
+              lines.push(`G1 X${xMM.toFixed(2)} Y${yMM.toFixed(2)} F${p.feed}`);
+              lines.push("G0 Z5.00");
+              engraving = false;
+            }
+          }
+          if (engraving) {
+            lines.push(`G1 X${(p.doorW - m).toFixed(2)} Y${yMM.toFixed(2)} F${p.feed}`);
+            lines.push("G0 Z5.00");
+          }
+        }
+      }
+
+      lines.push("M5");
+      lines.push("G0 X0.00 Y0.00");
+      lines.push("M30");
+      $("mLines").textContent = `~${lines.length} lines`;
+      return lines.join("\n");
+    }
+
+    $("unit").addEventListener("change", updateUnitLabels);
+    $("sampleFloral").addEventListener("click", createSampleFloral);
+    $("clearImg").addEventListener("click", () => { loadedImg = null; $("imgUpload").value = ""; render(); });
+    $("imgUpload").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => { loadedImg = img; render(); };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.querySelectorAll("input, select").forEach(el => {
+      if (el.id !== "unit" && el.id !== "imgUpload") el.addEventListener("input", render);
+    });
+
+    $("exportBtn").addEventListener("click", () => {
+      const p = getParams();
+      const gcode = generateGCode(p);
+      const ext = p.post === "mach3" ? "tap" : "nc";
+      const blob = new Blob([gcode], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `door_${Math.round(p.doorW)}x${Math.round(p.doorH)}_${p.post}.${ext}`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("load", () => {
+      resizeCanvas();
+      createSampleFloral();
+    });
+  </script>
+</body>
+</html>
